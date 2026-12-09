@@ -1,0 +1,9 @@
+%{ for group, vm in vms ~}
+${group}:
+  hosts:
+    ${vm.host}:
+      ansible_host: ${vm.external_ip}
+      internal_ip: ${vm.internal_ip}
+      ansible_user: ${user}
+
+%{ endfor ~}

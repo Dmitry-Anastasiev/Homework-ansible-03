@@ -1,0 +1,8 @@
+---
+lighthouse_url: "https://github.com/VKCOM/lighthouse/archive/refs/heads/master.tar.gz"
+lighthouse_path: /var/www/lighthouse
+lighthouse_port: 8080
+nginx_config_src: templates/lighthouse/lighthouse.conf.j2
+nginx_config_dest: /etc/nginx/conf.d/lighthouse.conf
+lighthouse_config_src: templates/lighthouse/variables.py.j2
+lighthouse_config_dest: "{{ lighthouse_path }}/app/variables.py"

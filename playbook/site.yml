@@ -1,0 +1,247 @@
+---
+- name: Install Nginx
+  hosts: lighthouse
+  tags: [nginx]
+
+  vars:
+    nginx_user_name: www-data
+    nginx_port: 8080
+
+  tasks:
+    - name: Install Nginx
+      become: true
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+      notify: Start Nginx
+
+    - name: Nginx config
+      become: true
+      tags: [config]
+      ansible.builtin.template:
+        src: "{{ nginx_config_src }}"
+        dest: "{{ nginx_config_dest }}"
+        mode: "0644"
+      notify: Reload Nginx
+
+  handlers:
+    - name: Start Nginx
+      become: true
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+    - name: Reload Nginx
+      become: true
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+- name: Install Clickhouse
+  hosts: clickhouse
+  tags: [clickhouse]
+
+  handlers:
+    - name: Start clickhouse service
+      become: true
+      ansible.builtin.service:
+        name: clickhouse-server
+        state: restarted
+
+  tasks:
+    - name: Get clickhouse packages
+      tags: [download]
+      ansible.builtin.get_url:
+        url: "{{ clickhouse_url }}"
+        dest: "./{{ item }}_{{ clickhouse_version }}_{{ 'amd64' if 'common-static' in item else 'all' }}.deb"
+        mode: "0644"
+      loop: "{{ clickhouse_packages }}"
+
+    - name: Install clickhouse packages
+      become: true
+      ansible.builtin.apt:
+        deb: "./{{ item }}_{{ clickhouse_version }}_{{ 'amd64' if 'common-static' in item else 'all' }}.deb"
+      loop: "{{ clickhouse_packages }}"
+
+
+    - name: Make ClickHouse listen on all interfaces
+      become: true
+      ansible.builtin.copy:
+        dest: "{{ clickhouse_config_dest }}"
+        content: |
+          <clickhouse>
+              <listen_host>0.0.0.0</listen_host>
+          </clickhouse>
+        mode: "0644"
+      notify: Start clickhouse service
+    # - name: Make ClickHouse listen on all interfaces
+    #   become: true
+    #   ansible.builtin.replace:
+    #     path: "{{ clickhouse_config_path }}"
+    #     regexp: '^\s*<!--\s*<listen_host>0.0.0.0</listen_host>\s*-->\s*$'
+    #     replace: '    <listen_host>0.0.0.0</listen_host>'
+    #   notify: Start clickhouse service
+
+    - name: Flush handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for ClickHouse to become available
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 9000
+        delay: 2
+        timeout: 60
+
+    - name: Create database
+      ansible.builtin.command: "clickhouse-client -h 127.0.0.1 -q 'create database logs;'"
+      register: create_db
+      failed_when: create_db.rc != 0 and create_db.rc != 82
+      changed_when: create_db.rc == 0
+
+    - name: Enable services
+      become: true
+      ansible.builtin.systemd:
+        name: clickhouse-server
+        enabled: true
+
+- name: Install Vector
+  hosts: vector
+  become: true
+  tags: [vector]
+
+  tasks:
+    - name: Ensure system user for Vector exists
+      ansible.builtin.user:
+        name: vector
+        shell: /usr/sbin/nologin
+        system: true
+
+    - name: Ensure install and config directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: vector
+        group: vector
+        mode: "0755"
+      loop:
+        - "{{ vector_install_dir }}"
+        - "{{ vector_config_dir }}"
+
+    - name: Download Vector distribution
+      tags: [download]
+      ansible.builtin.get_url:
+        url: "{{ vector_url }}"
+        dest: "/tmp/vector-{{ vector_version }}.tar.gz"
+        mode: "0644"
+
+    - name: Unpack Vector distribution
+      ansible.builtin.unarchive:
+        src: "/tmp/vector-{{ vector_version }}.tar.gz"
+        dest: "{{ vector_install_dir }}"
+        remote_src: true
+        owner: vector
+        group: vector
+
+    - name: Link Vector binary
+      ansible.builtin.file:
+        src: "{{ vector_install_dir }}/vector-x86_64-unknown-linux-gnu/bin/vector"
+        dest: /usr/local/bin/vector
+        state: link
+        force: true
+
+    - name: Create vector systemd unit
+      tags: [config]
+      ansible.builtin.template:
+        src: templates/vector/vector.service.j2
+        dest: /etc/systemd/system/vector.service
+        mode: "0644"
+      notify: Restart Vector
+
+    - name: Deploy Vector configuration
+      tags: [config]
+      ansible.builtin.template:
+        src: templates/vector/vector.toml.j2
+        dest: "{{ vector_config_dir }}/vector.toml"
+        owner: vector
+        group: vector
+        mode: "0644"
+      notify: Restart Vector
+
+    - name: Enable services
+      become: true
+      ansible.builtin.systemd:
+        name: vector
+        enabled: true
+
+  handlers:
+    - name: Restart Vector
+      ansible.builtin.systemd:
+        name: vector
+        state: restarted
+        daemon_reload: true
+
+- name: Install Lighthouse
+  hosts: lighthouse
+  tags: [lighthouse]
+
+  tasks:
+    - name: Download Lighthouse
+      tags: [download]
+      ansible.builtin.get_url:
+        url: "{{ lighthouse_url }}"
+        dest: /tmp/lighthouse.tar.gz
+        mode: "0644"
+
+    - name: Create dir for LightHouse
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+      loop:
+        - "{{ lighthouse_path }}"
+        - "{{ lighthouse_path }}/app"
+
+    - name: Unarchive Lighthouse
+      become: true
+      ansible.builtin.unarchive:
+        src: /tmp/lighthouse.tar.gz
+        dest: /tmp
+        remote_src: true
+
+    - name: Copy to /var/www
+      become: true
+      ansible.builtin.copy:
+        src: /tmp/lighthouse-master/
+        dest: "{{ lighthouse_path }}"
+        remote_src: true
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Lighthouse config
+      become: true
+      tags: [config]
+      ansible.builtin.template:
+        src: "{{ nginx_config_src }}"
+        dest: "{{ nginx_config_dest }}"
+        mode: "0644"
+      notify: Reload Nginx
+
+    - name: Deploy Lighthouse variables
+      become: true
+      ansible.builtin.template:
+        src: "{{ lighthouse_config_src }}"
+        dest: "{{ lighthouse_config_dest }}"
+        mode: "0644"
+      notify: Reload Nginx
+
+  handlers:
+    - name: Reload Nginx
+      become: true
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

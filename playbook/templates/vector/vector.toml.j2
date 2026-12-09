@@ -1,0 +1,44 @@
+#                                    ██
+#                              ██████████
+#                           ███████████████
+#                        ███████████████████
+#                      ██████████  ██████████
+#                    ██████████      ██████████
+#                  ██████████          ██████████
+#                ██████████              ██████████
+#              ██████████                  ██████████
+#            ██████████                      ██████████
+#          ██████████                          ██████████
+#        ██████████                              ██████████
+#      ██████████                                  ██████████
+#    ██████████                                      ██████████
+#  ██████████                                          ██████████
+
+# Vector
+# ------------------------------------------------------------------------------
+# Website: https://vector.dev
+# GitHub:  https://github.com/vectordotdev/vector
+# Chat:    https://chat.vector.dev
+# ------------------------------------------------------------------------------
+
+# It is common to enable environment specific details in your configuration,
+# like data directories and the API.
+data_dir = "/opt/vector/data"
+api.enabled = false
+
+# Ingest data by tailing one or more files
+[sources.in]
+type = "demo_logs"
+format = "json"
+
+# Transform events as they pass through this pipeline
+[transforms.parse_json]
+type = "remap"
+inputs = ["in"]
+source = "."
+
+# Ship data to console
+[sinks.out]
+type = "console"
+inputs = ["parse_json"]
+encoding.codec = "json"

@@ -1,0 +1,3 @@
+---
+nginx_config_src: templates/nginx/nginx.conf.j2
+nginx_config_dest: /etc/nginx/nginx.conf

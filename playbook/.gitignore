@@ -1,0 +1,11 @@
+# Ansible
+*.retry
+.ansible/
+*.cfg
+*.vault
+*.vault.pass
+*.vault_pass
+*.vault_password_file
+*.vault_password_file
+inventory/local
+files/*

@@ -1,0 +1,21 @@
+clickhouse:
+  hosts:
+    clickhouse-0:
+      ansible_host: 89.169.154.21
+      internal_ip: 10.0.1.8
+      ansible_user: ubuntu
+
+lighthouse:
+  hosts:
+    lighthouse-0:
+      ansible_host: 51.250.85.144
+      internal_ip: 10.0.1.27
+      ansible_user: ubuntu
+
+vector:
+  hosts:
+    vector-0:
+      ansible_host: 89.169.151.223
+      internal_ip: 10.0.1.11
+      ansible_user: ubuntu
+

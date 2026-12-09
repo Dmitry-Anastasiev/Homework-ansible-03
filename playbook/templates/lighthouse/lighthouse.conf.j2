@@ -1,0 +1,13 @@
+server {
+    listen {{ lighthouse_port }};
+
+    location /lighthouse {
+        alias /var/www/lighthouse;
+        index index.html;
+    }
+
+    location / {
+        proxy_pass http://{{ hostvars["clickhouse-0"]["internal_ip"] }}:8123;
+        proxy_set_header Host $host;
+    }
+}
