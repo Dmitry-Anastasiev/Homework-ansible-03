@@ -75,13 +75,6 @@
           </clickhouse>
         mode: "0644"
       notify: Start clickhouse service
-    # - name: Make ClickHouse listen on all interfaces
-    #   become: true
-    #   ansible.builtin.replace:
-    #     path: "{{ clickhouse_config_path }}"
-    #     regexp: '^\s*<!--\s*<listen_host>0.0.0.0</listen_host>\s*-->\s*$'
-    #     replace: '    <listen_host>0.0.0.0</listen_host>'
-    #   notify: Start clickhouse service
 
     - name: Flush handlers
       ansible.builtin.meta: flush_handlers
